@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>صانع شعار زول</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,'Tajawal',sans-serif;background:#09151a;color:#eef6f4;padding:18px;max-width:640px;margin-inline:auto;line-height:1.7}
+h1{font-size:22px;color:#f2c46d;margin:4px 0 12px}label{display:block;margin:12px 0 4px;color:#9fb3ae;font-size:14px}
+select,textarea{width:100%;background:#10222a;color:#eef6f4;border:1.5px solid rgba(255,255,255,.14);border-radius:12px;padding:10px;font:inherit}
+textarea{min-height:130px;direction:ltr;text-align:left;font-size:14px}
+button{font:inherit;border:0;border-radius:12px;padding:12px 18px;background:linear-gradient(135deg,#22c58b,#0e8f86);color:#04201a;font-weight:700;cursor:pointer;margin-top:12px}
+button:disabled{opacity:.55}#msg{margin:10px 0;color:#f2c46d;min-height:24px}
+#g{display:grid;grid-template-columns:1fr 1fr;gap:12px}.c{background:#10222a;border-radius:14px;padding:8px;text-align:center}
+.c img{width:100%;border-radius:10px;display:block;margin-bottom:8px}.c button{margin:0;padding:8px 12px;font-size:14px;width:100%}
+</style></head><body>
+<h1>صانع شعار Zool AI</h1>
+<label>الأسلوب</label>
+<select id="style">
+<option value="real">واقعي جدًا (مثل صورة فوتوغرافية)</option>
+<option value="pixar">3D كرتوني بجودة أفلام الأنيميشن</option>
+<option value="art">رسم رقمي واقعي</option>
+</select>
+<label>الوصف (يمكنك تعديله)</label>
+<textarea id="p"></textarea>
+<button id="go">ولّد صورة</button>
+<div id="msg"></div><div id="g"></div>
+<script>
+const PROXY='https://broken-shape-32b0.ahmedatsdy123.workers.dev', MODEL='gemini-3.1-flash-image';
+const CORE='a friendly middle-aged Sudanese man with a warm genuine smile, dark brown skin, short neatly trimmed black beard and mustache, kind expressive eyes, wearing a traditional white Sudanese jalabiya with a small collar and a neatly wrapped white imama (turban) with a tail resting on his shoulder, head-and-shoulders portrait, centered, plain warm golden background, square 1:1, no text, no watermark';
+const ST={real:'Photorealistic studio portrait photograph, 85mm lens, soft natural lighting, detailed skin texture, ',pixar:'High-quality 3D animated movie character render, expressive and charming, soft cinematic lighting, ',art:'Highly detailed realistic digital painting portrait, rich colors, subtle brush texture, '};
+const $=s=>document.querySelector(s);
+const set=()=>$('#p').value=ST[$('#style').value]+CORE; $('#style').onchange=set; set();
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+$('#go').onclick=async()=>{
+  const b=$('#go'); b.disabled=true; let ok=false, err='';
+  for(let a=0;a<3&&!ok;a++){
+    $('#msg').textContent=a?'السيرفر زحمة، بحاول تاني...':'جاري الرسم... قد ياخذ نصف دقيقة';
+    try{
+      const r=await fetch(PROXY+`/v1beta/models/${MODEL}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{role:'user',parts:[{text:$('#p').value}]}],generationConfig:{responseModalities:['TEXT','IMAGE']}})});
+      const d=await r.json().catch(()=>({}));
+      if(!r.ok){ err=d?.error?.message||('HTTP '+r.status); if([429,500,503].includes(r.status)){await sleep(1500);continue} break }
+      const part=(d.candidates?.[0]?.content?.parts||[]).find(p=>(p.inlineData||p.inline_data)?.data);
+      if(!part){ err='ما رجعت صورة، جرب تعدل الوصف'; break }
+      const x=part.inlineData||part.inline_data; add(`data:${x.mimeType||x.mime_type||'image/png'};base64,${x.data}`); ok=true;
+    }catch(e){ err=e.message }
+  }
+  $('#msg').textContent=ok?'تم! اضغط تحميل على الصورة اللي عجبتك.':'تعذر التوليد: '+err; b.disabled=false;
+};
+function add(src){
+  const c=document.createElement('div'); c.className='c'; c.innerHTML=`<img src="${src}" alt=""><button>تحميل logo.png</button>`;
+  c.querySelector('button').onclick=()=>{ const i=new Image(); i.onload=()=>{ const cv=document.createElement('canvas'); cv.width=cv.height=512;
+    const s=Math.min(i.width,i.height); cv.getContext('2d').drawImage(i,(i.width-s)/2,(i.height-s)/2,s,s,0,0,512,512);
+    cv.toBlob(bl=>{ const a=document.createElement('a'); a.href=URL.createObjectURL(bl); a.download='logo.png'; a.click(); },'image/png'); }; i.src=src; };
+  $('#g').prepend(c);
+}
+</script></body></html>
